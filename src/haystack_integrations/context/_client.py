@@ -11,9 +11,18 @@ from haystack import ComponentError
 from haystack.utils import Secret
 from haystack.utils.requests_utils import async_request_with_retry, request_with_retry
 
-API_KEY_ENV_VAR = "CONTEXT_API_KEY"
+API_KEY_ENV_VARS = ["CONTEXT_DEV_API_KEY", "CONTEXT_API_KEY"]
 DEFAULT_API_URL = "https://api.context.dev/v1"
-DEFAULT_API_KEY = Secret.from_env_var(API_KEY_ENV_VAR)
+DEFAULT_API_KEY = Secret.from_env_var(API_KEY_ENV_VARS, strict=False)
+SIGNUP_URL = "https://www.context.dev/signup"
+KEYLESS_SCRAPE_PATH = "/web/scrape"
+KEYLESS_SCRAPE_OPTIONS = {
+    "useMainContentOnly": ("sharedParams", "mainContentOnly"),
+    "includeSelectors": ("sharedParams", "includeSelectors"),
+    "excludeSelectors": ("sharedParams", "excludeSelectors"),
+    "includeLinks": ("markdownParams", "includeLinks"),
+    "includeImages": ("markdownParams", "includeImages"),
+}
 
 try:
     _VERSION = version("context-dev-haystack")
@@ -25,6 +34,94 @@ USER_AGENT = f"context-dev-haystack/{_VERSION}"
 
 class ContextError(ComponentError):
     """An error occurred while calling the Context.dev API."""
+
+
+def resolve_api_key(api_key: Secret) -> str | None:
+    """
+    Resolve a Context.dev API key, treating a missing or blank key as keyless.
+
+    :param api_key: Context.dev API key secret.
+    :returns: The API key, or `None` when no key is configured.
+    """
+    value = api_key.resolve_value()
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def require_api_key(api_key: Secret, component_name: str) -> None:
+    """
+    Raise a clear error when a component that needs an API key runs without one.
+
+    :param api_key: Context.dev API key secret.
+    :param component_name: Name of the component, used in the error message.
+    :raises ContextError: If no API key is configured.
+    """
+    if resolve_api_key(api_key) is None:
+        msg = (
+            f"{component_name} needs a Context.dev API key. ContextWebSearch and ContextFetcher work without one; "
+            f"for {component_name}, get a free API key at {SIGNUP_URL} and set CONTEXT_DEV_API_KEY or pass api_key."
+        )
+        raise ContextError(msg)
+
+
+def keyless_scrape_body(url: str, params: dict[str, Any]) -> dict[str, Any]:
+    """
+    Build a keyless Context.dev Scrape API request body that returns Markdown.
+
+    :param url: URL to scrape.
+    :param params: Markdown Scrape API query parameters to translate.
+    :returns: JSON request body for the Scrape API.
+    :raises ContextError: If a parameter is not available without an API key.
+    """
+    body: dict[str, Any] = {"url": url, "formats": {"markdown": True}}
+    unsupported: list[str] = []
+    for name, value in params.items():
+        if name in KEYLESS_SCRAPE_OPTIONS:
+            group, field = KEYLESS_SCRAPE_OPTIONS[name]
+            body.setdefault(group, {})[field] = value
+        elif name != "url" and _is_requested(value):
+            unsupported.append(name)
+    if unsupported:
+        msg = (
+            f"ContextFetcher needs a Context.dev API key for {', '.join(sorted(unsupported))}. Without a key it "
+            f"accepts only {', '.join(KEYLESS_SCRAPE_OPTIONS)}. Remove those parameters, or get a free API key at "
+            f"{SIGNUP_URL} and set CONTEXT_DEV_API_KEY or pass api_key."
+        )
+        raise ContextError(msg)
+    return body
+
+
+def keyless_scrape_result(response: dict[str, Any]) -> dict[str, Any]:
+    """
+    Convert a Scrape API response into the Markdown Scrape API response shape.
+
+    :param response: Parsed Scrape API response.
+    :returns: A response with `markdown`, `contentLength`, `url`, and `metadata`.
+    :raises ContextError: If the Markdown output failed.
+    """
+    output = response.get("markdown")
+    markdown = output if isinstance(output, dict) else {}
+    if markdown.get("success") is False:
+        msg = f"Context.dev could not scrape the page: {markdown.get('message') or markdown.get('error_code')}"
+        raise ContextError(msg)
+    content = markdown.get("data")
+    content = content if isinstance(content, str) else ""
+    result = {
+        "success": markdown.get("success") is True,
+        "markdown": content,
+        "contentLength": len(content.encode("utf-8")),
+        "url": response.get("url"),
+    }
+    if "metadata" in response:
+        result["metadata"] = response["metadata"]
+    return result
+
+
+def _is_requested(value: object) -> bool:
+    if value is None or value is False:
+        return False
+    return not (isinstance(value, (list, dict)) and not value)
 
 
 def request_context(
@@ -41,7 +138,7 @@ def request_context(
     """
     Call a Context.dev API endpoint.
 
-    :param api_key: Context.dev API key.
+    :param api_key: Context.dev API key. Without one, the request is sent without an `Authorization` header.
     :param api_url: Base URL for the Context.dev API.
     :param method: HTTP method.
     :param path: Endpoint path relative to the API base URL.
@@ -81,7 +178,7 @@ async def request_context_async(
     """
     Asynchronously call a Context.dev API endpoint.
 
-    :param api_key: Context.dev API key.
+    :param api_key: Context.dev API key. Without one, the request is sent without an `Authorization` header.
     :param api_url: Base URL for the Context.dev API.
     :param method: HTTP method.
     :param path: Endpoint path relative to the API base URL.
@@ -112,11 +209,11 @@ def _endpoint_url(api_url: str, path: str) -> str:
 
 
 def _headers(api_key: Secret) -> dict[str, str]:
-    return {
-        "Accept": "application/json",
-        "Authorization": f"Bearer {api_key.resolve_value()}",
-        "User-Agent": USER_AGENT,
-    }
+    headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
+    resolved_api_key = resolve_api_key(api_key)
+    if resolved_api_key is not None:
+        headers["Authorization"] = f"Bearer {resolved_api_key}"
+    return headers
 
 
 def _query_params(params: dict[str, Any] | None) -> list[tuple[str, str]] | None:

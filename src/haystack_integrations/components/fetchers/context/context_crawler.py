@@ -13,6 +13,7 @@ from haystack_integrations.context._client import (
     DEFAULT_API_URL,
     request_context,
     request_context_async,
+    require_api_key,
 )
 
 
@@ -22,8 +23,8 @@ class ContextCrawler:
     Crawl one or more websites with Context.dev and return each page as a Haystack Document.
 
     Crawls are bounded to one page by default to prevent accidental credit consumption. Increase `maxPages` through
-    `crawl_params` when a pipeline needs a larger site ingest. Create an API key in the
-    [Context.dev dashboard](https://context.dev/dashboard/api-keys) and set it as `CONTEXT_API_KEY`.
+    `crawl_params` when a pipeline needs a larger site ingest. Crawling needs an API key: create a free one at
+    https://www.context.dev/signup and set it as `CONTEXT_DEV_API_KEY`.
 
     ### Usage example
 
@@ -48,7 +49,8 @@ class ContextCrawler:
         """
         Initialize the Context.dev crawler component.
 
-        :param api_key: Context.dev API key. Defaults to the `CONTEXT_API_KEY` environment variable.
+        :param api_key: Context.dev API key. Defaults to the `CONTEXT_DEV_API_KEY` or `CONTEXT_API_KEY` environment
+            variable.
         :param crawl_params: Additional parameters passed to the Context.dev Crawl API.
         :param api_url: Base URL for the Context.dev API.
         :param timeout: Request timeout in seconds.
@@ -72,7 +74,9 @@ class ContextCrawler:
         :param urls: Starting URLs to crawl.
         :param crawl_params: Optional per-run replacement for init-time crawl parameters.
         :returns: A dictionary containing `documents`.
+        :raises ContextError: If no API key is configured.
         """
+        require_api_key(self.api_key, "ContextCrawler")
         documents = [document for url in urls for document in self._crawl_url(url, crawl_params)]
         return {"documents": documents}
 
@@ -88,7 +92,9 @@ class ContextCrawler:
         :param urls: Starting URLs to crawl concurrently.
         :param crawl_params: Optional per-run replacement for init-time crawl parameters.
         :returns: A dictionary containing `documents`.
+        :raises ContextError: If no API key is configured.
         """
+        require_api_key(self.api_key, "ContextCrawler")
         crawls = await asyncio.gather(*(self._crawl_url_async(url, crawl_params) for url in urls))
         documents = [document for crawl in crawls for document in crawl]
         return {"documents": documents}

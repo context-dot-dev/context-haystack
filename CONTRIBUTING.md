@@ -22,10 +22,10 @@ hatch run test:unit
 hatch run test:cov
 ```
 
-Integration tests call the live Context.dev API and consume credits. They are skipped unless `CONTEXT_API_KEY` is set:
+Integration tests call the live Context.dev API and consume credits. They are skipped unless `CONTEXT_DEV_API_KEY` (or the older `CONTEXT_API_KEY`) is set:
 
 ```bash
-export CONTEXT_API_KEY="your-api-key"
+export CONTEXT_DEV_API_KEY="your-api-key"
 hatch run test:integration
 ```
 

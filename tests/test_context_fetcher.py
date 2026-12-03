@@ -24,6 +24,7 @@ SCRAPE_RESPONSE = {
 
 class TestContextFetcher:
     def test_init_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("CONTEXT_DEV_API_KEY", raising=False)
         monkeypatch.setenv("CONTEXT_API_KEY", "test-key")
         fetcher = ContextFetcher()
 
@@ -32,6 +33,7 @@ class TestContextFetcher:
         assert fetcher.timeout == 60
 
     def test_serialization_roundtrip(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("CONTEXT_DEV_API_KEY", raising=False)
         monkeypatch.setenv("CONTEXT_API_KEY", "test-key")
         fetcher = ContextFetcher(scrape_params={"includeImages": True}, timeout=45)
 
@@ -96,8 +98,8 @@ class TestContextFetcher:
         assert request_context.await_count == 2
 
     @pytest.mark.skipif(
-        not os.environ.get("CONTEXT_API_KEY"),
-        reason="Export CONTEXT_API_KEY to run integration tests.",
+        not (os.environ.get("CONTEXT_DEV_API_KEY") or os.environ.get("CONTEXT_API_KEY")),
+        reason="Export CONTEXT_DEV_API_KEY to run integration tests.",
     )
     @pytest.mark.integration
     def test_run_integration(self) -> None:
@@ -109,8 +111,8 @@ class TestContextFetcher:
         assert result["documents"][0].meta["url"] == "https://haystack.deepset.ai"
 
     @pytest.mark.skipif(
-        not os.environ.get("CONTEXT_API_KEY"),
-        reason="Export CONTEXT_API_KEY to run integration tests.",
+        not (os.environ.get("CONTEXT_DEV_API_KEY") or os.environ.get("CONTEXT_API_KEY")),
+        reason="Export CONTEXT_DEV_API_KEY to run integration tests.",
     )
     @pytest.mark.integration
     @pytest.mark.asyncio

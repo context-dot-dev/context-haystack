@@ -23,8 +23,9 @@ class ContextWebSearch:
     """
     Search the live web with Context.dev and return ranked Haystack Documents.
 
-    Context.dev combines relevance-ranked web search with optional Markdown extraction. Create an API key in the
-    [Context.dev dashboard](https://context.dev/dashboard/api-keys) and set it as `CONTEXT_API_KEY`.
+    Context.dev combines relevance-ranked web search with optional Markdown extraction. Search works without an API
+    key and returns result titles, URLs, and descriptions. For Markdown content, more results, or production use,
+    create a free API key at https://www.context.dev/signup and set it as `CONTEXT_DEV_API_KEY`.
 
     ### Usage example
 
@@ -56,7 +57,8 @@ class ContextWebSearch:
         """
         Initialize the Context.dev web search component.
 
-        :param api_key: Context.dev API key. Defaults to the `CONTEXT_API_KEY` environment variable.
+        :param api_key: Context.dev API key. Defaults to the `CONTEXT_DEV_API_KEY` or `CONTEXT_API_KEY` environment
+            variable. Without a key, search runs keyless with basic options.
         :param top_k: Maximum number of results to return. Must be between 1 and 100.
         :param include_domains: Only return results from these domains.
         :param exclude_domains: Exclude results from these domains.
