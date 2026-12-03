@@ -11,8 +11,12 @@ from haystack.utils import Secret
 from haystack_integrations.context._client import (
     DEFAULT_API_KEY,
     DEFAULT_API_URL,
+    KEYLESS_SCRAPE_PATH,
+    keyless_scrape_body,
+    keyless_scrape_result,
     request_context,
     request_context_async,
+    resolve_api_key,
 )
 
 
@@ -21,8 +25,9 @@ class ContextFetcher:
     """
     Fetch known URLs as clean Markdown with Context.dev.
 
-    The component converts each URL into a Haystack Document and preserves page metadata. Create an API key in the
-    [Context.dev dashboard](https://context.dev/dashboard/api-keys) and set it as `CONTEXT_API_KEY`.
+    The component converts each URL into a Haystack Document and preserves page metadata. It works without an API
+    key using basic scrape options. For production use or options beyond the basics, create a free API key at
+    https://www.context.dev/signup and set it as `CONTEXT_DEV_API_KEY`.
 
     ### Usage example
 
@@ -47,7 +52,8 @@ class ContextFetcher:
         """
         Initialize the Context.dev fetcher component.
 
-        :param api_key: Context.dev API key. Defaults to the `CONTEXT_API_KEY` environment variable.
+        :param api_key: Context.dev API key. Defaults to the `CONTEXT_DEV_API_KEY` or `CONTEXT_API_KEY` environment
+            variable. Without a key, pages are fetched keyless with basic options.
         :param scrape_params: Additional query parameters passed to the Context.dev Markdown Scrape API.
         :param api_url: Base URL for the Context.dev API.
         :param timeout: Request timeout in seconds.
@@ -92,24 +98,48 @@ class ContextFetcher:
         return {"documents": list(documents)}
 
     def _fetch_url(self, url: str, scrape_params: dict[str, Any] | None) -> Document:
+        params = self._request_params(url, scrape_params)
+        if resolve_api_key(self.api_key) is None:
+            response = request_context(
+                api_key=self.api_key,
+                api_url=self.api_url,
+                method="POST",
+                path=KEYLESS_SCRAPE_PATH,
+                json=keyless_scrape_body(url, params),
+                timeout=self.timeout,
+                max_retries=self.max_retries,
+            )
+            return self._document_from_response(keyless_scrape_result(response), url)
         response = request_context(
             api_key=self.api_key,
             api_url=self.api_url,
             method="GET",
             path="/web/scrape/markdown",
-            params=self._request_params(url, scrape_params),
+            params=params,
             timeout=self.timeout,
             max_retries=self.max_retries,
         )
         return self._document_from_response(response, url)
 
     async def _fetch_url_async(self, url: str, scrape_params: dict[str, Any] | None) -> Document:
+        params = self._request_params(url, scrape_params)
+        if resolve_api_key(self.api_key) is None:
+            response = await request_context_async(
+                api_key=self.api_key,
+                api_url=self.api_url,
+                method="POST",
+                path=KEYLESS_SCRAPE_PATH,
+                json=keyless_scrape_body(url, params),
+                timeout=self.timeout,
+                max_retries=self.max_retries,
+            )
+            return self._document_from_response(keyless_scrape_result(response), url)
         response = await request_context_async(
             api_key=self.api_key,
             api_url=self.api_url,
             method="GET",
             path="/web/scrape/markdown",
-            params=self._request_params(url, scrape_params),
+            params=params,
             timeout=self.timeout,
             max_retries=self.max_retries,
         )

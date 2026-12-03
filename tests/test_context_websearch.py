@@ -36,6 +36,7 @@ SEARCH_RESPONSE = {
 
 class TestContextWebSearch:
     def test_init_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("CONTEXT_DEV_API_KEY", raising=False)
         monkeypatch.setenv("CONTEXT_API_KEY", "test-key")
         websearch = ContextWebSearch()
 
@@ -49,6 +50,7 @@ class TestContextWebSearch:
             ContextWebSearch(api_key=Secret.from_token("test-key"), top_k=0)
 
     def test_serialization_roundtrip(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("CONTEXT_DEV_API_KEY", raising=False)
         monkeypatch.setenv("CONTEXT_API_KEY", "test-key")
         websearch = ContextWebSearch(
             top_k=5,
@@ -138,8 +140,8 @@ class TestContextWebSearch:
         assert result == {"documents": [], "links": []}
 
     @pytest.mark.skipif(
-        not os.environ.get("CONTEXT_API_KEY"),
-        reason="Export CONTEXT_API_KEY to run integration tests.",
+        not (os.environ.get("CONTEXT_DEV_API_KEY") or os.environ.get("CONTEXT_API_KEY")),
+        reason="Export CONTEXT_DEV_API_KEY to run integration tests.",
     )
     @pytest.mark.integration
     def test_run_integration(self) -> None:
@@ -151,8 +153,8 @@ class TestContextWebSearch:
         assert all(document.content for document in result["documents"])
 
     @pytest.mark.skipif(
-        not os.environ.get("CONTEXT_API_KEY"),
-        reason="Export CONTEXT_API_KEY to run integration tests.",
+        not (os.environ.get("CONTEXT_DEV_API_KEY") or os.environ.get("CONTEXT_API_KEY")),
+        reason="Export CONTEXT_DEV_API_KEY to run integration tests.",
     )
     @pytest.mark.integration
     @pytest.mark.asyncio

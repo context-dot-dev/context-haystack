@@ -42,6 +42,7 @@ CRAWL_RESPONSE = {
 
 class TestContextCrawler:
     def test_init_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("CONTEXT_DEV_API_KEY", raising=False)
         monkeypatch.setenv("CONTEXT_API_KEY", "test-key")
         crawler = ContextCrawler()
 
@@ -50,6 +51,7 @@ class TestContextCrawler:
         assert crawler.timeout == 120
 
     def test_serialization_roundtrip(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("CONTEXT_DEV_API_KEY", raising=False)
         monkeypatch.setenv("CONTEXT_API_KEY", "test-key")
         crawler = ContextCrawler(crawl_params={"maxPages": 5, "maxDepth": 2}, timeout=90)
 
@@ -108,8 +110,8 @@ class TestContextCrawler:
         assert ContextCrawler._documents_from_response({"results": [None, "invalid"]}) == []
 
     @pytest.mark.skipif(
-        not os.environ.get("CONTEXT_API_KEY"),
-        reason="Export CONTEXT_API_KEY to run integration tests.",
+        not (os.environ.get("CONTEXT_DEV_API_KEY") or os.environ.get("CONTEXT_API_KEY")),
+        reason="Export CONTEXT_DEV_API_KEY to run integration tests.",
     )
     @pytest.mark.integration
     def test_run_integration(self) -> None:
@@ -121,8 +123,8 @@ class TestContextCrawler:
         assert result["documents"][0].meta["success"] is True
 
     @pytest.mark.skipif(
-        not os.environ.get("CONTEXT_API_KEY"),
-        reason="Export CONTEXT_API_KEY to run integration tests.",
+        not (os.environ.get("CONTEXT_DEV_API_KEY") or os.environ.get("CONTEXT_API_KEY")),
+        reason="Export CONTEXT_DEV_API_KEY to run integration tests.",
     )
     @pytest.mark.integration
     @pytest.mark.asyncio
