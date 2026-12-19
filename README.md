@@ -1,4 +1,4 @@
-# Context.dev for Haystack
+# [![Context.dev Haystack Components](https://raw.githubusercontent.com/context-dot-dev/context-haystack/main/docs/assets/context-dev-haystack.png)](https://www.context.dev/)
 
 [![PyPI](https://img.shields.io/pypi/v/context-dev-haystack)](https://pypi.org/project/context-dev-haystack/)
 [![Python](https://img.shields.io/pypi/pyversions/context-dev-haystack)](https://pypi.org/project/context-dev-haystack/)
