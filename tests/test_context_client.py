@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
@@ -138,6 +139,31 @@ def test_request_context_serializes_nested_query_parameters() -> None:
         ("pdf[start]", "2"),
         ("pdf[ocr]", "false"),
     ]
+
+
+def test_request_context_serializes_action_list_as_json_array() -> None:
+    response = MagicMock()
+    response.json.return_value = {"success": True}
+    actions = [
+        {"do": "wait", "timeMs": 1000},
+        {"do": "perform", "action": "Click Accept"},
+    ]
+
+    with patch("haystack_integrations.context._client.request_with_retry", return_value=response) as request:
+        request_context(
+            api_key=Secret.from_token("test-key"),
+            api_url="https://example.test/v1",
+            method="GET",
+            path="/web/scrape/markdown",
+            params={"url": "https://example.com", "actions": actions},
+            timeout=30,
+            max_retries=1,
+        )
+
+    params = request.call_args.kwargs["params"]
+    assert [key for key, _ in params] == ["url", "actions"]
+    assert params[0][1] == "https://example.com"
+    assert json.loads(params[1][1]) == actions
 
 
 def test_request_context_rejects_non_object_json() -> None:

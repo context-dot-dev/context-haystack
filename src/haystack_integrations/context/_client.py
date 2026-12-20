@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
@@ -225,6 +226,10 @@ def _query_params(params: dict[str, Any] | None) -> list[tuple[str, str]] | None
 def _query_value(name: str, value: object) -> list[tuple[str, str]]:
     if value is None:
         return []
+    if name == "actions" and isinstance(value, (list, tuple)):
+        if not value:
+            return []
+        return [(name, json.dumps(list(value), separators=(",", ":")))]
     if isinstance(value, dict):
         return [pair for key, item in value.items() for pair in _query_value(f"{name}[{key}]", item)]
     if isinstance(value, (list, tuple)):
